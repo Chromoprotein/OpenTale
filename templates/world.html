@@ -1,46 +1,15 @@
 {% extends "base.html" %}
 
-{% block title %}OpenTale - World Setting{% endblock %}
+{% block title %}OpenTale - {% if view == 'editor' %}Edit World Setting{% else %}World Building Chat{% endif %}{% endblock %}
 
-{% block navbar_title %}World Building Chat{% endblock %}
+{% block navbar_title %}{% if view == 'editor' %}Edit World Setting{% else %}World Building Chat{% endif %}{% endblock %}
 
 {% block content %}
+{% if view == 'chat' %}
 <div class="row">
     <!-- Chat interface -->
     <div class="col-12 mb-4" id="chatContainer">
         <input type="hidden" id="topic" name="topic" value="{{ topic }}">
-        {% if synopsis or characters %}
-        <div class="accordion mb-4" id="worldContextAccordion" style="max-width: 80%">
-            {% if synopsis %}
-            <div class="accordion-item">
-                <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#fullSynopsis">
-                        Story Synopsis Context
-                    </button>
-                </h2>
-                <div id="fullSynopsis" class="accordion-collapse collapse" data-bs-parent="#worldContextAccordion">
-                    <div class="accordion-body">
-                        <p class="context-text text-muted mb-0">{{ synopsis }}</p>
-                    </div>
-                </div>
-            </div>
-            {% endif %}
-            {% if characters %}
-            <div class="accordion-item">
-                <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#fullCharacters">
-                        Characters Context
-                    </button>
-                </h2>
-                <div id="fullCharacters" class="accordion-collapse collapse" data-bs-parent="#worldContextAccordion">
-                    <div class="accordion-body">
-                        <p class="context-text text-muted mb-0">{{ characters }}</p>
-                    </div>
-                </div>
-            </div>
-            {% endif %}
-        </div>
-        {% endif %}
         <div id="chatMessages">
             <!-- Chat messages will appear here -->
             <div class="mb-3">
@@ -65,16 +34,25 @@
                 <button id="sendMessageBtn" class="btn btn-primary" disabled>Send</button>
             </div>
             
-            <div class="mt-3">
+            <div class="mt-3 d-flex flex-wrap gap-2">
+                {% if synopsis or characters %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#contextModal"><i class="bi bi-book me-1"></i>Context</button>
+                {% endif %}
                 <button id="finalizeChatBtn" class="btn btn-success" disabled>Finalize World Setting</button>
-                <button id="useDraftBtn" class="btn btn-outline-primary ms-2" disabled>Use Draft in Editor</button>
-                <button id="clearChatBtn" class="btn btn-outline-secondary ms-2" disabled><i class="bi bi-trash me-1"></i>Clear Chat</button>
+                <button id="useDraftBtn" class="btn btn-outline-primary" disabled>Use Draft in Editor</button>
+                <button type="button" class="btn btn-outline-success" id="acceptWorldBtn" disabled><i class="bi bi-check-lg me-1"></i>Accept &amp; Clear Chat</button>
+                <button id="clearChatBtn" class="btn btn-outline-secondary" disabled><i class="bi bi-trash me-1"></i>Clear Chat</button>
             </div>
         </div>
     </div>
-    
+</div>
+{% else %}
+<div class="row">
     <!-- Final world setting container -->
-    <div class="col-12" id="worldResultContainer" {% if not world.sections %}style="display: none;"{% endif %} data-has-world="{{ world.sections|length > 0 }}">
+    <div class="col-12" id="worldResultContainer" data-has-world="{{ world.sections|length > 0 }}">
+        {% if not world.sections %}
+        <div class="alert alert-info">No world setting yet. Switch to the Chat view to create one.</div>
+        {% endif %}
         <form id="saveWorldForm">
             <p class="text-muted">Edit each part of the world setting. Each section can later be included or excluded as context when writing chapters.</p>
             <div id="worldSections">
@@ -97,11 +75,10 @@
             <div class="mb-3">
                 <button type="button" class="btn btn-outline-secondary btn-sm" id="addSectionBtn"><i class="bi bi-plus-lg me-1"></i>Add Section</button>
             </div>
-            <div class="d-flex justify-content-between">
+            <div class="d-flex justify-content-between flex-wrap gap-2">
                 <div class="d-flex gap-2">
-                    <button type="button" class="btn btn-outline-primary" id="acceptWorldBtn" disabled><i class="bi bi-check-lg me-1"></i>Accept &amp; Clear Chat</button>
                     <button type="submit" class="btn btn-success" id="saveWorldBtn">Save Changes</button>
-                    <button type="button" class="btn btn-outline-danger" id="deleteWorldBtn"><i class="bi bi-trash3 me-1"></i>Delete</button>
+                    <button type="button" class="btn btn-outline-danger" id="deleteWorldBtn" {% if not world.sections %}disabled{% endif %}><i class="bi bi-trash3 me-1"></i>Delete</button>
                 </div>
                 {% if characters %}
                 <a href="/outline" class="btn btn-primary">Continue to Outline</a>
@@ -126,6 +103,89 @@
     </div>
 </div>
 
+<script>
+$(document).ready(function() {
+    function bindRemoveButtons(scope) {
+        (scope || document).querySelectorAll('.remove-section-btn').forEach(function(btn) {
+            if (btn.dataset.bound) return;
+            btn.dataset.bound = '1';
+            btn.addEventListener('click', function() {
+                btn.closest('.world-section').remove();
+            });
+        });
+    }
+
+    $('#addSectionBtn').click(function() {
+        const template = document.getElementById('worldSectionTemplate');
+        const clone = template.content.cloneNode(true);
+        document.getElementById('worldSections').appendChild(clone);
+        const last = document.getElementById('worldSections').lastElementChild;
+        if (window.StructuredEditor) window.StructuredEditor.init(last);
+        bindRemoveButtons(last);
+        last.querySelector('.section-title').focus();
+    });
+
+    bindRemoveButtons(document);
+
+    function gatherWorld() {
+        const sections = [];
+        document.querySelectorAll('#worldSections .world-section').forEach(function(card, index) {
+            const title = card.querySelector('.section-title').value.trim();
+            const content = card.querySelector('.section-content').value;
+            const include = card.querySelector('.section-include').checked;
+            if (!title && !content.trim()) return;
+            sections.push({
+                id: card.dataset.sectionId || 'section_' + index,
+                title: title || ('Section ' + (index + 1)),
+                content: content,
+                include_in_context: include
+            });
+        });
+        return sections;
+    }
+
+    $('#saveWorldForm').submit(function(e) {
+        e.preventDefault();
+        $('#savingIndicator').removeClass('d-none');
+        $('#savedIndicator').addClass('d-none');
+        $('#saveWorldBtn').prop('disabled', true);
+
+        $.ajax({
+            type: 'PUT',
+            url: '/api/world',
+            contentType: 'application/json',
+            data: JSON.stringify({ sections: gatherWorld() }),
+            success: function() {
+                $('#savingIndicator').addClass('d-none');
+                $('#savedIndicator').removeClass('d-none');
+                $('#saveWorldBtn').prop('disabled', false);
+
+                setTimeout(function() {
+                    $('#savedIndicator').addClass('d-none');
+                }, 3000);
+            },
+            error: function() {
+                alert('Error saving world theme. Please try again.');
+                $('#savingIndicator').addClass('d-none');
+                $('#saveWorldBtn').prop('disabled', false);
+            }
+        });
+    });
+
+    $('#deleteWorldBtn').click(function() {
+        confirmAction({ title: 'Delete World Setting', message: 'Delete the world setting? This cannot be undone.', confirmText: 'Delete' }, function() {
+            $.post('/delete_world').done(function() {
+                clearChatHistory('opentale_chat_world');
+                try { localStorage.removeItem('opentale_world_draft'); } catch (e) {}
+                window.location.href = '/world';
+            }).fail(function() {
+                alert('Error deleting world setting. Please try again.');
+            });
+        });
+    });
+});
+</script>
+
 <template id="worldSectionTemplate">
     <div class="card mb-3 world-section" data-section-id="other">
         <div class="card-header d-flex align-items-center gap-2 flex-wrap">
@@ -141,7 +201,9 @@
         </div>
     </div>
 </template>
+{% endif %}
 
+{% if view == 'chat' %}
 <script>
 $(document).ready(function() {
     // Chat history (persisted in localStorage)
@@ -222,9 +284,7 @@ $(document).ready(function() {
             setDraft(null);
             clearChatHistory(CHAT_KEY);
             $('#chatMessages').empty();
-            if ($('#worldResultContainer').data('has-world') === 'False') {
-                $('#chatMessages').html('<div class="mb-3"><div class="d-inline-block bg-body-tertiary p-2 rounded-3" style="max-width: 80%"><p class="mb-0">Tell me about the world you want to create for your book. What kind of setting, time period, or genre are you interested in?</p></div></div>');
-            }
+            $('#chatMessages').html('<div class="mb-3"><div class="d-inline-block bg-body-tertiary p-2 rounded-3" style="max-width: 80%"><p class="mb-0">Tell me about the world you want to create for your book. What kind of setting, time period, or genre are you interested in?</p></div></div>');
             $('#chatTypingIndicator').addClass('d-none');
             updateChatButtonStates(chatHistory, chatButtons);
         });
@@ -495,7 +555,7 @@ $(document).ready(function() {
         btn.prop('disabled', true);
         $.post('/save_world', { world_theme: lastDraftText })
             .done(function() {
-                window.location.reload();
+                window.location.href = '{{ subnav.editor_url }}';
             })
             .fail(function() {
                 alert('Error saving the world draft. Please try again.');
@@ -507,22 +567,10 @@ $(document).ready(function() {
     $('#acceptWorldBtn').click(function() {
         chatHistory = [];
         clearChatHistory(CHAT_KEY);
-        $('#chatMessages').empty();
         setDraft(null);
+        $('#chatMessages').empty();
+        $('#chatMessages').html('<div class="mb-3"><div class="d-inline-block bg-body-tertiary p-2 rounded-3" style="max-width: 80%"><p class="mb-0">Tell me about the world you want to create for your book. What kind of setting, time period, or genre are you interested in?</p></div></div>');
         updateChatButtonStates(chatHistory, chatButtons);
-    });
-    
-    // Delete world setting
-    $('#deleteWorldBtn').click(function() {
-        confirmAction({ title: 'Delete World Setting', message: 'Delete the world setting? This cannot be undone.', confirmText: 'Delete' }, function() {
-            $.post('/delete_world').done(function() {
-                clearChatHistory(CHAT_KEY);
-                setDraft(null);
-                window.location.reload();
-            }).fail(function() {
-                alert('Error deleting world setting. Please try again.');
-            });
-        });
     });
     
     // Add message to chat display
@@ -562,76 +610,33 @@ $(document).ready(function() {
     function formatMessage(message) {
         return message.replace(/\n/g, '<br>');
     }
-    
-    // Add a blank section to the editor
-    function bindRemoveButtons(scope) {
-        (scope || document).querySelectorAll('.remove-section-btn').forEach(function(btn) {
-            if (btn.dataset.bound) return;
-            btn.dataset.bound = '1';
-            btn.addEventListener('click', function() {
-                btn.closest('.world-section').remove();
-            });
-        });
-    }
-
-    $('#addSectionBtn').click(function() {
-        const template = document.getElementById('worldSectionTemplate');
-        const clone = template.content.cloneNode(true);
-        document.getElementById('worldSections').appendChild(clone);
-        const last = document.getElementById('worldSections').lastElementChild;
-        if (window.StructuredEditor) window.StructuredEditor.init(last);
-        bindRemoveButtons(last);
-        last.querySelector('.section-title').focus();
-    });
-
-    bindRemoveButtons(document);
-
-    function gatherWorld() {
-        const sections = [];
-        document.querySelectorAll('#worldSections .world-section').forEach(function(card, index) {
-            const title = card.querySelector('.section-title').value.trim();
-            const content = card.querySelector('.section-content').value;
-            const include = card.querySelector('.section-include').checked;
-            if (!title && !content.trim()) return;
-            sections.push({
-                id: card.dataset.sectionId || 'section_' + index,
-                title: title || ('Section ' + (index + 1)),
-                content: content,
-                include_in_context: include
-            });
-        });
-        return sections;
-    }
-
-    // Save world theme
-    $('#saveWorldForm').submit(function(e) {
-        e.preventDefault();
-        $('#savingIndicator').removeClass('d-none');
-        $('#savedIndicator').addClass('d-none');
-        $('#saveWorldBtn').prop('disabled', true);
-
-        $.ajax({
-            type: 'PUT',
-            url: '/api/world',
-            contentType: 'application/json',
-            data: JSON.stringify({ sections: gatherWorld() }),
-            success: function() {
-                $('#savingIndicator').addClass('d-none');
-                $('#savedIndicator').removeClass('d-none');
-                $('#saveWorldBtn').prop('disabled', false);
-
-                // Hide the saved indicator after 3 seconds
-                setTimeout(function() {
-                    $('#savedIndicator').addClass('d-none');
-                }, 3000);
-            },
-            error: function() {
-                alert('Error saving world theme. Please try again.');
-                $('#savingIndicator').addClass('d-none');
-                $('#saveWorldBtn').prop('disabled', false);
-            }
-        });
-    });
 });
 </script>
-{% endblock %} 
+{% endif %}
+{% endblock %}
+
+{% block context_nav %}
+{% if synopsis %}
+<li class="nav-item" role="presentation">
+    <button class="nav-link active" id="contextSynopsisTab" data-bs-toggle="tab" data-bs-target="#contextSynopsis" type="button" role="tab" aria-controls="contextSynopsis" aria-selected="true">Story Synopsis</button>
+</li>
+{% endif %}
+{% if characters %}
+<li class="nav-item" role="presentation">
+    <button class="nav-link {% if not synopsis %}active{% endif %}" id="contextCharactersTab" data-bs-toggle="tab" data-bs-target="#contextCharacters" type="button" role="tab" aria-controls="contextCharacters" aria-selected="{{ 'false' if synopsis else 'true' }}">Characters</button>
+</li>
+{% endif %}
+{% endblock %}
+
+{% block context_panes %}
+{% if synopsis %}
+<div class="tab-pane fade show active" id="contextSynopsis" role="tabpanel" aria-labelledby="contextSynopsisTab" tabindex="0">
+    <p class="context-text text-muted mb-0">{{ synopsis }}</p>
+</div>
+{% endif %}
+{% if characters %}
+<div class="tab-pane fade {% if not synopsis %}show active{% endif %}" id="contextCharacters" role="tabpanel" aria-labelledby="contextCharactersTab" tabindex="0">
+    <p class="context-text text-muted mb-0">{{ characters }}</p>
+</div>
+{% endif %}
+{% endblock %}

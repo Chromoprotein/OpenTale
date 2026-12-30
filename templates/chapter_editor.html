@@ -1,97 +1,21 @@
 {% extends "base.html" %}
 {% from "includes/quill_editor.html" import quill_editor %}
 
-{% block title %}OpenTale - Chapter Editor - {{ chapter.chapter_number }}{% endblock %}
+{% block title %}OpenTale - {% if view == 'editor' %}Edit Chapter Review{% else %}Chapter Review Chat{% endif %} - {{ chapter.chapter_number }}{% endblock %}
 
-{% block navbar_title %}Review Chapter {{ chapter.chapter_number }}: {{ chapter.title }}{% endblock %}
+{% block navbar_title %}{% if view == 'editor' %}Edit Chapter Review{% else %}Review Chapter{% endif %} {{ chapter.chapter_number }}: {{ chapter.title }}{% endblock %}
 
 {% set chat_seed = 'Use this chat to brainstorm improvements for this chapter and to ask for specific feedback. For example, "Does the opening drag?", or "Shorten the dialogue in the second half." When you are ready, generate the final list of required changes below.' %}
 
 {% block content %}
+{% if view == 'chat' %}
 <div class="row">
     <div class="col-12 mb-4">
         <div class="d-flex justify-content-end mb-3">
             <a href="/chapter/{{ chapter.chapter_number }}" class="btn btn-outline-secondary btn-sm">&laquo; Author Chapter View</a>
         </div>
-                {% if not has_review %}
-                <div class="alert alert-warning alert-dismissible fade show" role="alert">
-                    <strong>This chapter has not been reviewed yet.</strong> The content below is the current version. Use the editing tools, like `Execute Chapter Review`, to create the first WIP.
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-                {% endif %}
-                <div class="row mb-2">
+        <div class="row mb-2">
                     <div class="col-md-8 chat-col">
-                        <div class="accordion mb-4" id="chapterAccordion">
-                            <div class="accordion-item">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#outlineCollapse">
-                                        Chapter Summary
-                                    </button>
-                                </h2>
-                                <div id="outlineCollapse" class="accordion-collapse collapse" data-bs-parent="#chapterAccordion">
-                                    <div class="accordion-body">
-                                        <p class="context-text">{{ chapter.prompt }}</p>
-                                    </div>
-                                </div>
-                            </div>
-                            {% if chapter.chapter_number > 1 %}
-                            <div class="accordion-item">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#prevChapterCollapse">
-                                        Previous Chapter Summary
-                                    </button>
-                                </h2>
-                                <div id="prevChapterCollapse" class="accordion-collapse collapse" data-bs-parent="#chapterAccordion">
-                                    <div class="accordion-body">
-                                        <p><em>Automatically includes context from the previous chapter.</em></p>
-                                    </div>
-                                </div>
-                            </div>
-                            {% endif %}
-                            <div class="accordion-item">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#masterPromptCollapse">
-                                        Master Prompt (Optional) {% if master_prompt %}<span class="badge bg-success ms-2" style="font-size: 0.60em;">Content</span>{% endif %}
-                                    </button>
-                                </h2>
-                                <div id="masterPromptCollapse" class="accordion-collapse collapse" data-bs-parent="#chapterAccordion">
-                                    <div class="accordion-body">
-                                        <p class="text-muted">Add a master prompt here to influence the entire chapter generation. This could be a style guide, a specific tone, or high-level instructions.</p>
-                                        <textarea class="form-control" id="masterPrompt" name="master_prompt" rows="4">{{ master_prompt }}</textarea>
-                                    </div>
-                                </div>
-                            </div>
-                             <div class="accordion-item">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#styleCollapse">
-                                        Tense and POV
-                                    </button>
-                                </h2>
-                                <div id="styleCollapse" class="accordion-collapse collapse" data-bs-parent="#chapterAccordion">
-                                    <div class="accordion-body">
-                                        <div class="row">
-                                            <div class="col-md-6 mb-3">
-                                                <label for="pointOfView" class="form-label">Point of View (POV)</label>
-                                                <select class="form-select" id="pointOfView" name="point_of_view">
-                                                    <option value="First-person limited" {% if point_of_view == 'First-person limited' %}selected{% endif %}>First-person limited</option>
-                                                    <option value="Second-person" {% if point_of_view == 'Second-person' %}selected{% endif %}>Second-person</option>
-                                                    <option value="Third-person limited" {% if point_of_view == 'Third-person limited' %}selected{% endif %}>Third-person limited</option>
-                                                    <option value="Third-person omniscient" {% if point_of_view == 'Third-person omniscient' %}selected{% endif %}>Third-person omniscient</option>
-                                                </select>
-                                            </div>
-                                            <div class="col-md-6 mb-3">
-                                                <label for="tense" class="form-label">Tense</label>
-                                                <select class="form-select" id="tense" name="tense">
-                                                    <option value="Past tense" {% if tense == 'Past tense' %}selected{% endif %}>Past tense</option>
-                                                    <option value="Present tense" {% if tense == 'Present tense' %}selected{% endif %}>Present tense</option>
-                                                </select>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
                         <!-- Chat interface for chapter development -->
                         <div id="chatMessages">
                             <div class="mb-3">
@@ -117,6 +41,8 @@
                             </div>
 
                             <div class="mt-3 d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#contextModal"><i class="bi bi-book me-1"></i>Context</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#settingsModal"><i class="bi bi-gear me-1"></i>Settings</button>
                                 <button type="button" class="btn btn-success" id="generateEditsBtn" disabled>Generate Change List</button>
                                 <button type="button" class="btn btn-outline-success" id="useEditsBtn" disabled><i class="bi bi-arrow-down-circle me-1"></i>Use in Editor</button>
                                 <button id="clearChatBtn" class="btn btn-outline-secondary" disabled><i class="bi bi-trash me-1"></i>Clear Chat</button>
@@ -165,10 +91,31 @@
                         <button type="button" class="btn btn-outline-danger btn-sm ms-auto" id="stopStreamBtn"><i class="bi bi-stop-fill me-1"></i>Stop</button>
                     </div>
                 </div>
-
+                <div id="reviewReadyAlert" class="alert alert-success mt-3 d-none">
+                    <div class="d-flex align-items-center gap-2">
+                        <span>Review draft is ready to edit.</span>
+                        <a href="{{ subnav.editor_url }}" class="btn btn-sm btn-success ms-auto">Open in Editor</a>
+                    </div>
+                </div>
+    </div>
+</div>
+{% else %}
+<div class="row">
+    <div class="col-12 mb-4">
+        <div class="d-flex justify-content-end mb-3">
+            <a href="/chapter/{{ chapter.chapter_number }}" class="btn btn-outline-secondary btn-sm">&laquo; Author Chapter View</a>
+        </div>
+        {% if not has_review %}
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            <strong>This chapter has not been reviewed yet.</strong> The content below is the current version. Use the editing tools, like `Execute Chapter Review`, to create the first WIP.
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endif %}
+        <div class="row mb-2">
+            <div class="col-md-8">
                 <div id="chapterEditsContainer" class="mt-4 mb-4">
                     <label class="form-label h5 mb-1">Required Changes</label>
-                    <p class="text-muted small">The editing pass applies this list to the chapter. Generate it from the chat above or write it by hand, then edit it here as needed.</p>
+                    <p class="text-muted small">The editing pass applies this list to the chapter. Generate it from the chat view or write it by hand, then edit it here as needed.</p>
                     <form id="saveChapterEditsForm" action="/save_chapter_edits/{{ chapter.chapter_number }}" method="post">
                         {{ quill_editor('chapterEditsEditor', 'chapter_edits', chapter_edits, chapter_outline=chapter.prompt) }}
                         <div class="d-flex gap-2 mt-2">
@@ -212,10 +159,10 @@
                             </div>
                             <div>
                                 {% if prev_content_chapter is not none %}
-                                <a href="/chapter_editor/{{ prev_content_chapter }}" class="btn btn-primary">&laquo; Previous Chapter</a>
+                                <a href="/chapter_editor/{{ prev_content_chapter }}/editor" class="btn btn-primary">&laquo; Previous Chapter</a>
                                 {% endif %}
                                 {% if next_content_chapter is not none %}
-                                <a href="/chapter_editor/{{ next_content_chapter }}" class="btn btn-primary">Next Chapter &raquo;</a>
+                                <a href="/chapter_editor/{{ next_content_chapter }}/editor" class="btn btn-primary">Next Chapter &raquo;</a>
                                 {% endif %}
                             </div>
                         </div>
@@ -234,11 +181,19 @@
                         <div>Chapter review saved successfully!</div>
                     </div>
                 </div>
+            </div>
+            <div class="col-md-4">
+                {% set is_editor_view = True %}
+                {% include 'includes/chapter_navigation_side.html' %}
+            </div>
+        </div>
     </div>
 </div>
+{% endif %}
 
 <script>
 $(document).ready(function() {
+{% if view == 'editor' %}
     // Render the canonical chapter content (markdown) into the read-only box.
     // Keeps the hidden input's value in sync so reads via .val() work.
     function setCanonicalContent(markdown) {
@@ -287,11 +242,6 @@ $(document).ready(function() {
         $('#saveChapterBtn').prop('disabled', !hasContent);
         $('#overwriteChapterBtn').prop('disabled', !hasContent);
         $('#deleteWipBtn').prop('disabled', !hasContent && !hadSavedWip);
-        // WIP (draft in editor) is only a valid AI source when the editor has content
-        $('#ctxWip').prop('disabled', !hasContent);
-        if (!hasContent && $('#ctxWip').prop('checked')) {
-            $('#ctxCurrent').prop('checked', true);
-        }
     }
 
     // The Quill editor initializes after this ready block (quill-handler.js runs
@@ -301,16 +251,50 @@ $(document).ready(function() {
         if (el && el.quill) {
             el.quill.on('text-change', updateReviewSaveButtons);
             updateReviewSaveButtons();
+            const wipKey = 'opentale_chapter_review_wip_{{ chapter.chapter_number }}';
+            try {
+                const handedOff = localStorage.getItem(wipKey);
+                if (handedOff && el.quillHandler) {
+                    el.quillHandler.updateEditorWithMarkdown(handedOff);
+                    localStorage.removeItem(wipKey);
+                }
+            } catch (e) {
+                console.error('Could not load review WIP hand-off:', e);
+            }
         } else {
             setTimeout(latchReviewEditor, 50);
         }
     }
     latchReviewEditor();
+{% endif %}
 
+{% if view == 'chat' %}
     // Chat history (persisted in localStorage)
     const CHAT_KEY = 'opentale_chat_chapter_editor_{{ chapter.chapter_number }}';
+    const EDITS_DRAFT_KEY = 'opentale_chapter_edits_draft_{{ chapter.chapter_number }}';
+    const WIP_HANDOFF_KEY = 'opentale_chapter_review_wip_{{ chapter.chapter_number }}';
     let chatHistory = loadChatHistory(CHAT_KEY) || [];
     let lastEditsText = null;
+
+    function setEditsDraft(text) {
+        lastEditsText = text || null;
+        try {
+            if (lastEditsText) {
+                localStorage.setItem(EDITS_DRAFT_KEY, lastEditsText);
+            } else {
+                localStorage.removeItem(EDITS_DRAFT_KEY);
+            }
+        } catch (e) {
+            console.error('Could not persist chapter edits draft:', e);
+        }
+        $('#useEditsBtn').prop('disabled', !lastEditsText);
+    }
+
+    try {
+        setEditsDraft(localStorage.getItem(EDITS_DRAFT_KEY) || null);
+    } catch (e) {
+        console.error('Could not load chapter edits draft:', e);
+    }
     const chatButtons = {
         finalizeBtn: '#generateEditsBtn',
         sendBtn: '#sendMessageBtn',
@@ -357,8 +341,7 @@ $(document).ready(function() {
         confirmClearChat(function() {
             chatEditing.cancel();
             chatHistory = [];
-            lastEditsText = null;
-            $('#useEditsBtn').prop('disabled', true);
+            setEditsDraft(null);
             clearChatHistory(CHAT_KEY);
             $('#chatMessages').empty();
             $('#chatMessages').html('<div class="mb-3"><div class="d-inline-block bg-body-tertiary p-2 rounded-3" style="max-width: 80%"><p class="mb-0">' + CHAT_SEED_MESSAGE + '</p></div></div>');
@@ -389,6 +372,8 @@ $(document).ready(function() {
         const message = $('#userMessage').val().trim();
         if (!message) return;
 
+        setEditsDraft(null);
+
         if (chatEditing.active()) {
             chatEditing.submit(message);
             saveChatHistory(CHAT_KEY, chatHistory);
@@ -414,10 +399,11 @@ $(document).ready(function() {
     }
 
     // The chapter content chosen by the WIP/Current radios, used as chat context.
+    const SAVED_WIP_CONTENT = {{ chapter_content | tojson }};
+    const ORIGINAL_CHAPTER_CONTENT = {{ original_chapter_content | tojson }};
     function selectedChapterContent() {
         const useWip = $('input[name="contextSource"]:checked').val() === 'wip';
-        return (useWip ? $('#chapterContentEditor-hidden').val() : '')
-            || $('#originalChapterContentEditor-hidden').val();
+        return (useWip ? SAVED_WIP_CONTENT : '') || ORIGINAL_CHAPTER_CONTENT;
     }
 
     function streamAiResponse(message) {
@@ -547,10 +533,9 @@ $(document).ready(function() {
                         $('#generateEditsBtn').prop('disabled', false);
                         draftBubble.find('.typing-cursor').remove();
                         if (draftText) {
-                            lastEditsText = draftText;
+                            setEditsDraft(draftText);
                             chatHistory.push({role: 'ai', content: draftText});
                             saveChatHistory(CHAT_KEY, chatHistory);
-                            $('#useEditsBtn').prop('disabled', false);
                         }
                         return;
                     }
@@ -595,18 +580,14 @@ $(document).ready(function() {
         });
     });
 
-    // Save the generated change list and load it into the editor above.
+    // Save the generated change list and open it in the editor view.
     $('#useEditsBtn').click(function() {
         if (!lastEditsText) return;
         const btn = $(this);
         btn.prop('disabled', true);
         $.post('/save_chapter_edits/{{ chapter.chapter_number }}', { chapter_edits: lastEditsText })
             .done(function() {
-                const editorElement = document.getElementById('chapterEditsEditor');
-                if (editorElement && editorElement.quillHandler) {
-                    editorElement.quillHandler.updateEditorWithMarkdown(lastEditsText);
-                }
-                $('#deleteEditsBtn').prop('disabled', false);
+                window.location.href = '{{ subnav.editor_url }}';
             })
             .fail(function() {
                 alert('Error saving the change list. Please try again.');
@@ -634,11 +615,16 @@ $(document).ready(function() {
         };
 
         let fullContent = '';
-        const chapterContentEditorElement = document.getElementById('chapterContentEditor');
-        const chapterQuill = chapterContentEditorElement ? chapterContentEditorElement.quill : null;
-        if(chapterQuill) {
-            chapterQuill.setText('');
-        }
+        $('#reviewReadyAlert').addClass('d-none');
+
+        const draftDiv = $('<div>').addClass('mb-3 text-start');
+        const draftBubble = $('<div>')
+            .addClass('d-inline-block bg-body-tertiary p-2 rounded-3')
+            .css('max-width', '80%')
+            .html('<span class="typing-cursor">▌</span>');
+        draftDiv.append(draftBubble);
+        $('#chatMessages').append(draftDiv);
+        scrollChatToBottom();
 
         fetch(`/chapter_editor_stream/{{ chapter.chapter_number }}`, {
             method: 'POST',
@@ -658,6 +644,15 @@ $(document).ready(function() {
                         clearActiveStream();
                         $('#generatingIndicator').addClass('d-none');
                         $('#executeChapterReviewBtn').prop('disabled', false);
+                        draftBubble.find('.typing-cursor').remove();
+                        if (fullContent) {
+                            try {
+                                localStorage.setItem(WIP_HANDOFF_KEY, fullContent);
+                            } catch (e) {
+                                console.error('Could not persist review WIP hand-off:', e);
+                            }
+                            $('#reviewReadyAlert').removeClass('d-none');
+                        }
                         return;
                     }
 
@@ -677,15 +672,8 @@ $(document).ready(function() {
                                 }
 
                                 if (data.content) {
-
-                                    // Append new content
                                     fullContent += data.content;
-
-                                    // Update the Quill editor with all content so far
-                                    if(chapterContentEditorElement && chapterContentEditorElement.quillHandler) {
-                                        chapterContentEditorElement.quillHandler.updateEditorWithMarkdown(fullContent);
-                                    }
-                                    $('#chapterContentContainer').removeClass('d-none');
+                                    draftBubble.html(formatMessage(fullContent) + '<span class="typing-cursor">▌</span>');
                                 }
                             } catch (e) {
                                 console.error('Error parsing JSON:', e, jsonData);
@@ -701,12 +689,14 @@ $(document).ready(function() {
             if (error.name === 'AbortError') {
                 $('#generatingIndicator').addClass('d-none');
                 $('#executeChapterReviewBtn').prop('disabled', false);
+                draftDiv.remove();
                 return;
             }
             console.error('Fetch error:', error);
             alert('Error editing chapter. Please try again.');
             $('#generatingIndicator').addClass('d-none');
             $('#executeChapterReviewBtn').prop('disabled', false);
+            draftDiv.remove();
         });
     });
 
@@ -747,7 +737,9 @@ $(document).ready(function() {
     function formatMessage(message) {
         return message.replace(/\n/g, '<br>');
     }
+{% endif %}
 
+{% if view == 'editor' %}
     // Save chapter
     $('#saveChapterForm').submit(function(e) {
         e.preventDefault();
@@ -830,6 +822,11 @@ $(document).ready(function() {
                     if (el && el.quill) {
                         el.quill.setText('');
                     }
+                    try {
+                        localStorage.removeItem('opentale_chapter_review_wip_{{ chapter.chapter_number }}');
+                    } catch (e) {
+                        console.error('Could not clear review WIP hand-off:', e);
+                    }
                 })
                 .fail(function() {
                     alert('Error deleting WIP. Please try again.');
@@ -885,7 +882,9 @@ $(document).ready(function() {
                 });
         });
     });
+{% endif %}
 
+{% if view == 'chat' %}
     // Debounce function
     function debounce(func, wait) {
         let timeout;
@@ -982,8 +981,10 @@ $(document).ready(function() {
             alert('Error fetching prompt. Please try again.');
         });
     });
+{% endif %}
 });
 
+{% if view == 'editor' %}
 // Listen for the custom save event from the Quill editor
 document.addEventListener('save-content', function(e) {
     // Determine which editor is active and trigger its save button
@@ -1000,5 +1001,64 @@ document.addEventListener('save-content', function(e) {
         $('#saveChapterBtn').click();
     }
 });
+{% endif %}
 </script>
+{% endblock %}
+
+{% block context_nav %}
+<li class="nav-item" role="presentation">
+    <button class="nav-link active" id="contextChapterTab" data-bs-toggle="tab" data-bs-target="#contextChapter" type="button" role="tab" aria-controls="contextChapter" aria-selected="true">Chapter Summary</button>
+</li>
+{% if chapter.chapter_number > 1 %}
+<li class="nav-item" role="presentation">
+    <button class="nav-link" id="contextPrevChapterTab" data-bs-toggle="tab" data-bs-target="#contextPrevChapter" type="button" role="tab" aria-controls="contextPrevChapter" aria-selected="false">Previous Chapter Summary</button>
+</li>
+{% endif %}
+{% endblock %}
+
+{% block context_panes %}
+<div class="tab-pane fade show active" id="contextChapter" role="tabpanel" aria-labelledby="contextChapterTab" tabindex="0">
+    <p class="context-text text-muted mb-0">{{ chapter.prompt }}</p>
+</div>
+{% if chapter.chapter_number > 1 %}
+<div class="tab-pane fade" id="contextPrevChapter" role="tabpanel" aria-labelledby="contextPrevChapterTab" tabindex="0">
+    <p class="text-muted mb-0"><em>Automatically includes context from the previous chapter.</em></p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block settings_nav %}
+<li class="nav-item" role="presentation">
+    <button class="nav-link active" id="settingsMasterPromptTab" data-bs-toggle="tab" data-bs-target="#settingsMasterPrompt" type="button" role="tab" aria-controls="settingsMasterPrompt" aria-selected="true">Master Prompt (Optional) {% if master_prompt %}<span class="badge bg-success ms-1">Content</span>{% endif %}</button>
+</li>
+<li class="nav-item" role="presentation">
+    <button class="nav-link" id="settingsStyleTab" data-bs-toggle="tab" data-bs-target="#settingsStyle" type="button" role="tab" aria-controls="settingsStyle" aria-selected="false">Tense and POV</button>
+</li>
+{% endblock %}
+
+{% block settings_panes %}
+<div class="tab-pane fade show active" id="settingsMasterPrompt" role="tabpanel" aria-labelledby="settingsMasterPromptTab" tabindex="0">
+    <p class="text-muted">Add a master prompt here to influence the entire chapter generation. This could be a style guide, a specific tone, or high-level instructions.</p>
+    <textarea class="form-control" id="masterPrompt" name="master_prompt" rows="4">{{ master_prompt }}</textarea>
+</div>
+<div class="tab-pane fade" id="settingsStyle" role="tabpanel" aria-labelledby="settingsStyleTab" tabindex="0">
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label for="pointOfView" class="form-label">Point of View (POV)</label>
+            <select class="form-select" id="pointOfView" name="point_of_view">
+                <option value="First-person limited" {% if point_of_view == 'First-person limited' %}selected{% endif %}>First-person limited</option>
+                <option value="Second-person" {% if point_of_view == 'Second-person' %}selected{% endif %}>Second-person</option>
+                <option value="Third-person limited" {% if point_of_view == 'Third-person limited' %}selected{% endif %}>Third-person limited</option>
+                <option value="Third-person omniscient" {% if point_of_view == 'Third-person omniscient' %}selected{% endif %}>Third-person omniscient</option>
+            </select>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label for="tense" class="form-label">Tense</label>
+            <select class="form-select" id="tense" name="tense">
+                <option value="Past tense" {% if tense == 'Past tense' %}selected{% endif %}>Past tense</option>
+                <option value="Present tense" {% if tense == 'Present tense' %}selected{% endif %}>Present tense</option>
+            </select>
+        </div>
+    </div>
+</div>
 {% endblock %}

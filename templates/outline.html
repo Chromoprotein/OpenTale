@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}OpenTale - Book Outline{% endblock %}
+{% block title %}OpenTale - {% if view == 'editor' %}Edit Book Outline{% else %}Outline Development Chat{% endif %}{% endblock %}
 
-{% block navbar_title %}Outline Development Chat{% endblock %}
+{% block navbar_title %}{% if view == 'editor' %}Edit Book Outline{% else %}Outline Development Chat{% endif %}{% endblock %}
 
 {% block content %}
+{% if view == 'chat' %}
 <div class="row">
     {% if not synopsis or not world_theme or not characters %}
     <div class="col-12 mb-4">
@@ -24,59 +25,6 @@
     {% if world_theme and characters %}
     <!-- Chat interface -->
     <div class="col-12 mb-4" id="chatContainer">
-        <div class="accordion mb-4" id="outlineContextAccordion" style="max-width: 80%">
-            {% if synopsis %}
-            <div class="accordion-item">
-                <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#synopsisCollapse">
-                        Story Synopsis Context
-                    </button>
-                </h2>
-                <div id="synopsisCollapse" class="accordion-collapse collapse" data-bs-parent="#outlineContextAccordion">
-                    <div class="accordion-body">
-                        <p class="context-text text-muted mb-0">{{ synopsis }}</p>
-                    </div>
-                </div>
-            </div>
-            {% endif %}
-            <div class="accordion-item">
-                <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#worldSettingCollapse">
-                        World Setting Context
-                    </button>
-                </h2>
-                <div id="worldSettingCollapse" class="accordion-collapse collapse" data-bs-parent="#outlineContextAccordion">
-                    <div class="accordion-body">
-                        <p class="context-text text-muted mb-0">{{ world_theme }}</p>
-                    </div>
-                </div>
-            </div>
-            <div class="accordion-item">
-                <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#charactersCollapse">
-                        Characters Context
-                    </button>
-                </h2>
-                <div id="charactersCollapse" class="accordion-collapse collapse" data-bs-parent="#outlineContextAccordion">
-                    <div class="accordion-body">
-                        <p class="context-text text-muted mb-0">{{ characters }}</p>
-                    </div>
-                </div>
-            </div>
-            <div class="accordion-item">
-                <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#numChaptersCollapse">
-                        How many chapters would you like to create? <span class="badge bg-secondary ms-2" id="numChaptersBadge" style="font-size: 0.60em;">{{ num_chapters }}</span>
-                    </button>
-                </h2>
-                <div id="numChaptersCollapse" class="accordion-collapse collapse" data-bs-parent="#outlineContextAccordion">
-                    <div class="accordion-body">
-                        <label for="numChapters" class="form-label visually-hidden">How many chapters would you like to create?</label>
-                        <input type="number" class="form-control" id="numChapters" name="num_chapters" min="5" max="100" value="{{ num_chapters }}" style="max-width: 200px">
-                    </div>
-                </div>
-            </div>
-        </div>
         <div id="chatMessages">
             <!-- Chat messages will appear here -->
             <div class="mb-3">
@@ -101,25 +49,24 @@
                 <button id="sendMessageBtn" class="btn btn-primary" disabled>Send</button>
             </div>
 
-            <div class="mt-3">
+            <div class="mt-3 d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#contextModal"><i class="bi bi-book me-1"></i>Context</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#settingsModal"><i class="bi bi-gear me-1"></i>Settings <span class="badge bg-secondary ms-1" id="numChaptersBadge">{{ num_chapters }}</span></button>
                 <button id="finalizeChatBtn" class="btn btn-success" disabled>Create Chapter Outline</button>
-                <button type="button" class="btn btn-outline-primary ms-2" id="useDraftBtn" disabled><i class="bi bi-check-lg me-1"></i>Use This Outline</button>
-                <button id="clearChatBtn" class="btn btn-outline-secondary ms-2" disabled><i class="bi bi-trash me-1"></i>Clear Chat</button>
+                <button type="button" class="btn btn-outline-primary" id="useDraftBtn" disabled><i class="bi bi-check-lg me-1"></i>Use This Outline</button>
+                <button id="clearChatBtn" class="btn btn-outline-secondary" disabled><i class="bi bi-trash me-1"></i>Clear Chat</button>
             </div>
         </div>
     </div>
     {% endif %}
-
+</div>
+{% else %}
+<div class="row">
     <!-- Chapter outline editor -->
-    <div class="col-12" id="outlineResultContainer" {% if not outline %}style="display: none;"{% endif %}>
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h2 class="mb-0">Chapter Outlines</h2>
-            <div class="d-flex gap-2">
-                <button type="button" class="btn btn-outline-secondary" id="addChapterBtn"><i class="bi bi-plus-lg me-1"></i>Add Chapter</button>
-                <button type="button" class="btn btn-outline-primary" id="saveAllBtn"><i class="bi bi-save me-1"></i>Save All Changes</button>
-                <button type="button" class="btn btn-outline-danger" id="deleteOutlineBtn"><i class="bi bi-trash3 me-1"></i>Delete</button>
-            </div>
-        </div>
+    <div class="col-12" id="outlineResultContainer">
+        {% if not outline %}
+        <div class="alert alert-info">No outline yet. Switch to the Chat view to create one.</div>
+        {% endif %}
 
         <div id="outlineAlert" class="alert d-none" role="alert"></div>
 
@@ -146,6 +93,7 @@
                         </div>
                     </div>
                     <div class="card-body">
+                        <div id="chaptersEmpty" class="text-muted small">You don't have any chapters yet.</div>
                         <div id="chapterEditorEmpty" class="text-muted py-4 text-center d-none">
                             Select a chapter from the list to edit its outline.
                         </div>
@@ -190,7 +138,6 @@
 
                             <div class="d-flex justify-content-between flex-wrap gap-2">
                                 <button type="button" class="btn btn-outline-danger btn-sm" id="deleteChapterBtn"><i class="bi bi-trash3 me-1"></i>Delete Chapter</button>
-                                <button type="submit" class="btn btn-success" id="saveChapterBtn"><i class="bi bi-save me-1"></i>Save This Chapter</button>
                             </div>
                         </form>
                     </div>
@@ -200,13 +147,21 @@
                 <div class="card mt-3">
                     <div class="card-header py-2 d-flex justify-content-between align-items-center">
                         <span class="fw-semibold">Acts <span class="text-muted small">(optional)</span></span>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" id="addActBtn"><i class="bi bi-plus-lg me-1"></i>Add Act</button>
                     </div>
                     <div class="card-body">
                         <div id="actsList"></div>
                         <div id="actsEmpty" class="text-muted small">No acts. This book is a single continuous act.</div>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end align-items-center mb-3 flex-wrap gap-2">
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary" id="addChapterBtn"><i class="bi bi-plus-lg me-1"></i>Add Chapter</button>
+                <button type="button" class="btn btn-outline-secondary" id="addActBtn"><i class="bi bi-plus-lg me-1"></i>Add Act</button>
+                <button type="button" class="btn btn-outline-primary" id="saveAllBtn"><i class="bi bi-save me-1"></i>Save Changes</button>
+                <button type="button" class="btn btn-outline-danger" id="deleteOutlineBtn"><i class="bi bi-trash3 me-1"></i>Delete All</button>
             </div>
         </div>
 
@@ -218,17 +173,13 @@
                 <div>Saving changes...</div>
             </div>
         </div>
-
-        {% if chapters %}
-        <div class="mt-3">
-            <a href="/chapter/1" class="btn btn-primary">Start Writing Chapter 1</a>
-        </div>
-        {% endif %}
     </div>
 </div>
+{% endif %}
 
 <script>
 $(document).ready(function() {
+{% if view == 'chat' %}
     // Save numChapters on change
     $('#numChapters').on('change', function() {
         const numChapters = $(this).val() || 0;
@@ -247,7 +198,9 @@ $(document).ready(function() {
     $('#numChapters').on('input', function() {
         $('#numChaptersBadge').text($(this).val() || 0);
     });
+{% endif %}
 
+{% if view == 'editor' %}
     // ------------------------------------------------------------------
     // Outline state
     //
@@ -276,7 +229,7 @@ $(document).ready(function() {
     function showBusy(on) {
         saving = on;
         $('#savingIndicator').toggleClass('d-none', !on);
-        $('#saveChapterBtn, #saveAllBtn, #deleteChapterBtn, #addChapterBtn, #addActBtn')
+        $('#saveAllBtn, #deleteChapterBtn, #addChapterBtn, #addActBtn')
             .prop('disabled', on);
     }
 
@@ -343,9 +296,6 @@ $(document).ready(function() {
             list.append(item);
         });
 
-        if (!outline.chapters.length) {
-            $('<div class="list-group-item text-muted small">').text('No chapters yet.').appendTo(list);
-        }
     }
 
     function renderActsEditor() {
@@ -399,10 +349,12 @@ $(document).ready(function() {
             $('#chapterOutlineForm').addClass('d-none');
             $('#chapterEditorEmpty').removeClass('d-none');
             $('#editingChapterLabel').text('Chapter');
+            $('#chaptersEmpty').toggleClass('d-none', outline.chapters.length === 0);
             return;
         }
 
         $('#chapterEditorEmpty').addClass('d-none');
+        $('#chaptersEmpty').addClass('d-none');
         $('#chapterOutlineForm').removeClass('d-none');
         $('#editingChapterLabel').text('Chapter ' + chapter.number + ' of ' + outline.chapters.length);
 
@@ -445,8 +397,14 @@ $(document).ready(function() {
         const act = $('#chapterAct').val();
         chapter.act_number = act === '' ? null : parseInt(act, 10);
 
-        ['character_developments', 'setting', 'tone'].forEach(function(field) {
-            const value = $('#chapter' + field.charAt(0).toUpperCase() + field.slice(1)).val().trim();
+        const fieldIds = {
+            character_developments: '#chapterCharacterDevelopments',
+            setting: '#chapterSetting',
+            tone: '#chapterTone'
+        };
+
+        Object.entries(fieldIds).forEach(function([field, selector]) {
+            const value = $(selector).val().trim();
             chapter[field] = value || null;
         });
 
@@ -474,38 +432,6 @@ $(document).ready(function() {
             if (button) button.prop('disabled', false);
         });
     }
-
-    $('#chapterOutlineForm').on('submit', function(e) {
-        e.preventDefault();
-        syncFormToState();
-        const chapter = outline.chapters[activeIndex];
-        if (!chapter) return;
-
-        const btn = $('#saveChapterBtn');
-        showBusy(true);
-        $.ajax({
-            type: 'PUT',
-            url: '/api/outline/chapter/' + chapter.number,
-            contentType: 'application/json',
-            data: JSON.stringify({
-                title: chapter.title,
-                title_local: chapter.title_local,
-                act_number: chapter.act_number,
-                key_events: chapter.key_events,
-                character_developments: chapter.character_developments,
-                setting: chapter.setting,
-                tone: chapter.tone
-            })
-        }).done(function(response) {
-            if (response.chapter) outline.chapters[activeIndex] = response.chapter;
-            renderAll();
-            showAlert('Chapter ' + chapter.number + ' saved.', 'success');
-        }).fail(function(xhr) {
-            showAlert((xhr.responseJSON && xhr.responseJSON.error) || 'Could not save this chapter. Nothing was changed.', 'danger');
-        }).always(function() {
-            showBusy(false);
-        });
-    });
 
     $('#saveAllBtn').on('click', function() {
         syncFormToState();
@@ -535,7 +461,7 @@ $(document).ready(function() {
         renumberChapters();
         activeIndex = Math.min(activeIndex, outline.chapters.length - 1);
         renderAll();
-        showAlert('Chapter removed. Click "Save All Changes" to apply.', 'warning');
+        showAlert('Chapter removed. Click "Save Changes" to apply.', 'warning');
     });
 
     $('#addActBtn').on('click', function() {
@@ -568,14 +494,16 @@ $(document).ready(function() {
     $('#deleteOutlineBtn').on('click', function() {
         confirmAction({ title: 'Delete Outline', message: 'Delete the book outline and all generated chapters? This cannot be undone.', confirmText: 'Delete' }, function() {
             $.post('/delete_outline').done(function() {
-                clearChatHistory(CHAT_KEY);
-                window.location.reload();
+                clearChatHistory('opentale_chat_outline');
+                window.location.href = '/outline';
             }).fail(function() {
                 alert('Error deleting book outline. Please try again.');
             });
         });
     });
+{% endif %}
 
+{% if view == 'chat' %}
     // ------------------------------------------------------------------
     // Chat
     // ------------------------------------------------------------------
@@ -801,19 +729,16 @@ $(document).ready(function() {
     $('#useDraftBtn').click(function() {
         const btn = $(this);
         btn.prop('disabled', true);
-        $('#savingIndicator').removeClass('d-none');
         $.post('/generate_chapters').done(function(response) {
             if (response.success) {
-                window.location.reload();
+                window.location.href = '{{ subnav.editor_url }}';
             } else {
-                showAlert(response.error || 'Could not build the chapters.', 'danger');
+                alert(response.error || 'Could not build the chapters.');
                 btn.prop('disabled', false);
-                $('#savingIndicator').addClass('d-none');
             }
         }).fail(function() {
-            showAlert('Could not build the chapters. Please try again.', 'danger');
+            alert('Could not build the chapters. Please try again.');
             btn.prop('disabled', false);
-            $('#savingIndicator').addClass('d-none');
         });
     });
 
@@ -856,12 +781,51 @@ $(document).ready(function() {
     function formatMessage(message) {
         return $('<div>').text(message === undefined || message === null ? '' : message).html().replace(/\n/g, '<br>');
     }
+{% endif %}
 
+{% if view == 'editor' %}
     // Initial paint
     if (outline.chapters.length) {
-        $('#outlineResultContainer').show();
         renderAll();
     }
+{% endif %}
 });
 </script>
+{% endblock %}
+
+{% block context_nav %}
+<li class="nav-item" role="presentation">
+    <button class="nav-link active" id="contextSynopsisTab" data-bs-toggle="tab" data-bs-target="#contextSynopsis" type="button" role="tab" aria-controls="contextSynopsis" aria-selected="true">Story Synopsis</button>
+</li>
+<li class="nav-item" role="presentation">
+    <button class="nav-link" id="contextWorldTab" data-bs-toggle="tab" data-bs-target="#contextWorld" type="button" role="tab" aria-controls="contextWorld" aria-selected="false">World Setting</button>
+</li>
+<li class="nav-item" role="presentation">
+    <button class="nav-link" id="contextCharactersTab" data-bs-toggle="tab" data-bs-target="#contextCharacters" type="button" role="tab" aria-controls="contextCharacters" aria-selected="false">Characters</button>
+</li>
+{% endblock %}
+
+{% block context_panes %}
+<div class="tab-pane fade show active" id="contextSynopsis" role="tabpanel" aria-labelledby="contextSynopsisTab" tabindex="0">
+    <p class="context-text text-muted mb-0">{{ synopsis }}</p>
+</div>
+<div class="tab-pane fade" id="contextWorld" role="tabpanel" aria-labelledby="contextWorldTab" tabindex="0">
+    <p class="context-text text-muted mb-0">{{ world_theme }}</p>
+</div>
+<div class="tab-pane fade" id="contextCharacters" role="tabpanel" aria-labelledby="contextCharactersTab" tabindex="0">
+    <p class="context-text text-muted mb-0">{{ characters }}</p>
+</div>
+{% endblock %}
+
+{% block settings_nav %}
+<li class="nav-item" role="presentation">
+    <button class="nav-link active" id="settingsCountTab" data-bs-toggle="tab" data-bs-target="#settingsCount" type="button" role="tab" aria-controls="settingsCount" aria-selected="true">Chapter Count</button>
+</li>
+{% endblock %}
+
+{% block settings_panes %}
+<div class="tab-pane fade show active" id="settingsCount" role="tabpanel" aria-labelledby="settingsCountTab" tabindex="0">
+    <label for="numChapters" class="form-label">How many chapters would you like to create?</label>
+    <input type="number" class="form-control" id="numChapters" name="num_chapters" min="5" max="100" value="{{ num_chapters }}" style="max-width: 200px">
+</div>
 {% endblock %}

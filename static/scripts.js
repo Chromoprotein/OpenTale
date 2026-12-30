@@ -170,16 +170,6 @@ function scrollChatToBottom() {
 }
 
 /**
- * True when a Quill editor is currently visible on the page. The composer is
- * unpinned while editing content exists so it doesn't float over it.
- */
-function hasVisibleQuillEditor() {
-    return Array.from(document.querySelectorAll('.quill-editor')).some(function(el) {
-        return el.getClientRects().length > 0;
-    });
-}
-
-/**
  * Keep the chat composer pinned to the bottom of the viewport on chat pages.
  * The composer's column is stretched down to the footer so position:sticky
  * has room to hold the composer at the bottom of the screen through the last
@@ -194,32 +184,6 @@ function positionChatComposer() {
     const host = composer.closest('#chatContainer') || composer.closest('.chat-col');
     if (!host || !footer) {
         return;
-    }
-
-    // When a Quill editor is visible, let the composer scroll in normal flow
-    // so it grows downward on resize instead of floating over the editor.
-    const unpinned = hasVisibleQuillEditor();
-    composer.classList.toggle('composer-in-flow', unpinned);
-    if (unpinned) {
-        if (host.style.minHeight !== '') {
-            host.style.minHeight = '';
-        }
-        return;
-    }
-
-    // On full-width chat pages a visible sibling (e.g. a result container) can
-    // follow the composer; when one is shown, don't stretch so no gap appears
-    // above that content.
-    if (host.id === 'chatContainer') {
-        let node = host;
-        while ((node = node.nextElementSibling) && node !== footer) {
-            if (node.offsetParent !== null || node.getBoundingClientRect().height > 0) {
-                if (host.style.minHeight !== '') {
-                    host.style.minHeight = '';
-                }
-                return;
-            }
-        }
     }
 
     // Stretch the host so the composer lands at the bottom of the viewport.
@@ -567,7 +531,8 @@ function handleChapterPagination() {
         const pathParts = currentPath.split('/').filter(p => p); // filter out empty strings
         if (pathParts.length >= 2) {
             const view = pathParts[0];
-            url.pathname = `/${view}/${newChapterNumber}`;
+            const viewSuffix = pathParts[2] === 'editor' ? '/editor' : '';
+            url.pathname = `/${view}/${newChapterNumber}${viewSuffix}`;
             window.location.href = url.toString();
         }
     };

@@ -1,8 +1,9 @@
+{% set in_chapter_editor_view = subnav is defined and subnav and subnav.active_view == 'editor' %}
 <div class="list-group" data-total-chapters="{{ chapters_paginated.total_chapters }}" data-content-chapters='{{ chapters | selectattr("has_content") | map(attribute="chapter_number") | list | tojson }}'>
     {% for ch in chapters_paginated.chapters %}
             {% set link_enabled = not is_editor_view or ch.has_content %}
             {% if link_enabled %}
-            <a href="/{{ 'chapter_editor' if is_editor_view else 'chapter' }}/{{ ch.chapter_number }}?per_page={{ chapters_paginated.per_page }}"
+            <a href="/{{ 'chapter_editor' if is_editor_view else 'chapter' }}/{{ ch.chapter_number }}{% if in_chapter_editor_view %}/editor{% endif %}?per_page={{ chapters_paginated.per_page }}"
                class="list-group-item list-group-item-action chapter-link {% if ch.chapter_number == chapter.chapter_number %}active{% endif %}"
                data-chapter-number="{{ ch.chapter_number }}">
             {% else %}

@@ -21,6 +21,11 @@ main.container {
     font-weight: bold;
 }
 
+/* Secondary Chat/Editor switcher under the main header */
+.view-subnav {
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+
 /* Chat composer sticks to the bottom while the page scrolls */
 .chat-composer {
     position: sticky;
@@ -49,13 +54,6 @@ main.container {
     min-height: 5.75rem;
     max-height: 40vh;
     resize: vertical;
-}
-
-/* When editing content (a Quill editor) is visible on the page, the composer
-   scrolls in normal flow so resizing grows it downward and it doesn't float
-   over the editor below. */
-.chat-composer.composer-in-flow {
-    position: static;
 }
 
 /* Editing state for chat messages */
@@ -234,7 +232,17 @@ body {
     z-index: 1049 !important;
 }
 
-/* Preserve line breaks in the chat's story-context collapsibles */
+/* Keep the context/settings modal navbar visible while scrolling long content */
+.context-modal-tabs {
+    position: sticky;
+    top: calc(-1 * var(--bs-modal-padding, 1rem));
+    z-index: 1;
+    padding: var(--bs-modal-padding, 1rem) 0 0.5rem;
+    margin-bottom: 0.5rem;
+    background-color: var(--bs-body-bg);
+}
+
+/* Preserve line breaks in story context panels */
 .context-text {
     white-space: pre-wrap;
     word-wrap: break-word;

@@ -37,16 +37,24 @@
                     <div class="progress-tracker">
                         <div class="btn-group" role="group">
                             <a href="/" class="btn btn-outline-light {% if request.path == '/' %}active{% endif %}">Home</a>
-                            <a href="/synopsis" class="btn btn-outline-light {% if request.path == '/synopsis' %}active{% endif %}">Synopsis</a>
-                            <a href="/world" class="btn btn-outline-light {% if request.path == '/world' %}active{% endif %}">World</a>
-                            <a href="/characters" class="btn btn-outline-light {% if request.path == '/characters' %}active{% endif %}">Characters</a>
-                            <a href="/outline" class="btn btn-outline-light {% if request.path == '/outline' %}active{% endif %}">Outline</a>
+                            <a href="/synopsis" class="btn btn-outline-light {% if request.path.startswith('/synopsis') %}active{% endif %}">Synopsis</a>
+                            <a href="/world" class="btn btn-outline-light {% if request.path.startswith('/world') %}active{% endif %}">World</a>
+                            <a href="/characters" class="btn btn-outline-light {% if request.path.startswith('/characters') %}active{% endif %}">Characters</a>
+                            <a href="/outline" class="btn btn-outline-light {% if request.path.startswith('/outline') %}active{% endif %}">Outline</a>
                             <a href="/chapters" class="btn btn-outline-light {% if request.path.startswith('/chapter') %}active{% endif %} {% if not chapters_enabled %}disabled{% endif %}" {% if not chapters_enabled %}aria-disabled="true" tabindex="-1"{% endif %}>Chapters</a>
                         </div>
                     </div>
                     <button id="themeToggle" class="btn btn-outline-light" type="button" aria-label="Toggle dark mode"></button>
                 </div>
             </div>
+            {% if subnav %}
+            <div class="view-subnav d-flex align-items-center gap-2 mt-2 pt-2">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Page view">
+                    <a href="{{ subnav.chat_url }}" class="btn btn-outline-light {% if subnav.active_view == 'chat' %}active{% endif %}"><i class="bi bi-chat-left-text me-1"></i>Chat</a>
+                    <a href="{{ subnav.editor_url }}" class="btn btn-outline-light {% if subnav.active_view == 'editor' %}active{% endif %}"><i class="bi bi-pencil-square me-1"></i>Editor{% if subnav.editor_ready %} <span class="badge bg-success ms-1" title="Saved content available">Ready</span>{% endif %}</a>
+                </div>
+            </div>
+            {% endif %}
         </div>
     </header>
 
@@ -84,6 +92,44 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="button" class="btn btn-danger" id="confirmActionBtn">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="contextModal" tabindex="-1" aria-labelledby="contextModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="contextModalLabel">Story Context</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="nav nav-tabs context-modal-tabs" role="tablist">
+                        {% block context_nav %}{% endblock %}
+                    </ul>
+                    <div class="tab-content">
+                        {% block context_panes %}{% endblock %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="settingsModal" tabindex="-1" aria-labelledby="settingsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="settingsModalLabel">Settings</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="nav nav-tabs context-modal-tabs" role="tablist">
+                        {% block settings_nav %}{% endblock %}
+                    </ul>
+                    <div class="tab-content">
+                        {% block settings_panes %}{% endblock %}
+                    </div>
                 </div>
             </div>
         </div>

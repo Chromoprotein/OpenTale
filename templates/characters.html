@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}OpenTale - Character Creation{% endblock %}
+{% block title %}OpenTale - {% if view == 'editor' %}Edit Characters{% else %}Character Development Chat{% endif %}{% endblock %}
 
-{% block navbar_title %}Character Development Chat{% endblock %}
+{% block navbar_title %}{% if view == 'editor' %}Edit Characters{% else %}Character Development Chat{% endif %}{% endblock %}
 
 {% block content %}
 {% macro field_row(field, label, value='', rows=3, kind='textarea') %}
@@ -17,52 +17,10 @@
     {% endif %}
 </div>
 {% endmacro %}
+{% if view == 'chat' %}
 <div class="row">
     <!-- Chat interface -->
     <div class="col-12 mb-4" id="chatContainer">
-        <div class="accordion mb-4" id="charactersContextAccordion" style="max-width: 80%">
-            {% if synopsis %}
-            <div class="accordion-item">
-                <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#fullSynopsis">
-                        Story Synopsis Context
-                    </button>
-                </h2>
-                <div id="fullSynopsis" class="accordion-collapse collapse" data-bs-parent="#charactersContextAccordion">
-                    <div class="accordion-body">
-                        <p class="context-text text-muted mb-0">{{ synopsis }}</p>
-                    </div>
-                </div>
-            </div>
-            {% endif %}
-            {% if world_theme %}
-            <div class="accordion-item">
-                <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#fullWorldSetting">
-                        World Setting Context
-                    </button>
-                </h2>
-                <div id="fullWorldSetting" class="accordion-collapse collapse" data-bs-parent="#charactersContextAccordion">
-                    <div class="accordion-body">
-                        <p class="context-text text-muted mb-0">{{ world_theme }}</p>
-                    </div>
-                </div>
-            </div>
-            {% endif %}
-            <div class="accordion-item">
-                <h2 class="accordion-header">
-                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#numCharactersCollapse">
-                        How many characters would you like to create? <span class="badge bg-secondary ms-2" id="numCharactersBadge" style="font-size: 0.60em;">{{ num_characters }}</span>
-                    </button>
-                </h2>
-                <div id="numCharactersCollapse" class="accordion-collapse collapse" data-bs-parent="#charactersContextAccordion">
-                    <div class="accordion-body">
-                        <label for="numCharacters" class="form-label visually-hidden">How many characters would you like to create?</label>
-                        <input type="number" class="form-control" id="numCharacters" name="num_characters" min="1" max="10" value="{{ num_characters }}" style="max-width: 200px">
-                    </div>
-                </div>
-            </div>
-        </div>
         <div id="chatMessages">
             <!-- Chat messages will appear here -->
             <div class="mb-3">
@@ -87,15 +45,25 @@
                 <button id="sendMessageBtn" class="btn btn-primary" disabled>Send</button>
             </div>
             
-            <div class="mt-3">
+            <div class="mt-3 d-flex flex-wrap gap-2">
+                {% if synopsis or world_theme %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#contextModal"><i class="bi bi-book me-1"></i>Context</button>
+                {% endif %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#settingsModal"><i class="bi bi-gear me-1"></i>Settings <span class="badge bg-secondary ms-1" id="numCharactersBadge">{{ num_characters }}</span></button>
                 <button id="finalizeChatBtn" class="btn btn-success" disabled>Finalize Characters</button>
-                <button id="useDraftBtn" class="btn btn-outline-primary ms-2" disabled>Use Draft in Editor</button>
-                <button id="clearChatBtn" class="btn btn-outline-secondary ms-2" disabled><i class="bi bi-trash me-1"></i>Clear Chat</button>
+                <button id="useDraftBtn" class="btn btn-outline-primary" disabled>Use Draft in Editor</button>
+                <button type="button" class="btn btn-outline-success" id="acceptCharactersBtn" disabled><i class="bi bi-check-lg me-1"></i>Accept &amp; Clear Chat</button>
+                <button id="clearChatBtn" class="btn btn-outline-secondary" disabled><i class="bi bi-trash me-1"></i>Clear Chat</button>
             </div>
         </div>
     </div>
-    
-    <div class="col-12" id="charactersResultContainer" {% if not characters_data.characters %}style="display: none;"{% endif %}>
+</div>
+{% else %}
+<div class="row">
+    <div class="col-12" id="charactersResultContainer">
+        {% if not characters_data.characters %}
+        <div class="alert alert-info">No characters yet. Switch to the Chat view to create them.</div>
+        {% endif %}
         <form id="saveCharactersForm">
             <p class="text-muted">Edit each character profile. Characters can later be included or excluded individually as context when writing chapters.</p>
             <div id="characterCards">
@@ -133,11 +101,10 @@
             <div class="mb-3">
                 <button type="button" class="btn btn-outline-secondary btn-sm" id="addCharacterBtn"><i class="bi bi-plus-lg me-1"></i>Add Character</button>
             </div>
-            <div class="d-flex justify-content-between">
+            <div class="d-flex justify-content-between flex-wrap gap-2">
                 <div class="d-flex gap-2">
-                    <button type="button" class="btn btn-outline-primary" id="acceptCharactersBtn" disabled><i class="bi bi-check-lg me-1"></i>Accept &amp; Clear Chat</button>
                     <button type="submit" class="btn btn-success" id="saveCharactersBtn">Save Changes</button>
-                    <button type="button" class="btn btn-outline-danger" id="deleteCharactersBtn"><i class="bi bi-trash3 me-1"></i>Delete</button>
+                    <button type="button" class="btn btn-outline-danger" id="deleteCharactersBtn" {% if not characters_data.characters %}disabled{% endif %}><i class="bi bi-trash3 me-1"></i>Delete</button>
                 </div>
                 {% if world_theme %}
                 <a href="/outline" class="btn btn-primary">Continue to Outline</a>
@@ -161,6 +128,103 @@
         </div>
     </div>
 </div>
+
+<script>
+$(document).ready(function() {
+    function bindRemoveButtons(scope) {
+        (scope || document).querySelectorAll('.remove-character-btn').forEach(function(btn) {
+            if (btn.dataset.bound) return;
+            btn.dataset.bound = '1';
+            btn.addEventListener('click', function() {
+                btn.closest('.character-card').remove();
+            });
+        });
+    }
+
+    let characterCardCounter = 0;
+
+    $('#addCharacterBtn').click(function() {
+        const template = document.getElementById('characterCardTemplate');
+        const clone = template.content.cloneNode(true);
+        document.getElementById('characterCards').appendChild(clone);
+        const last = document.getElementById('characterCards').lastElementChild;
+
+        characterCardCounter += 1;
+        const body = last.querySelector('.collapse');
+        const bodyId = 'charBodyNew' + characterCardCounter;
+        body.id = bodyId;
+        const toggle = last.querySelector('.character-collapse-btn');
+        toggle.setAttribute('data-bs-target', '#' + bodyId);
+        toggle.setAttribute('aria-controls', bodyId);
+
+        if (window.StructuredEditor) window.StructuredEditor.init(last);
+        bindRemoveButtons(last);
+        last.querySelector('.character-name').focus();
+    });
+
+    bindRemoveButtons(document);
+
+    function gatherCharacters() {
+        const characters = [];
+        document.querySelectorAll('#characterCards .character-card').forEach(function(card, index) {
+            const name = card.querySelector('.character-name').value.trim();
+            const include = card.querySelector('.character-include').checked;
+            const fields = {};
+            card.querySelectorAll('.char-field').forEach(function(field) {
+                fields[field.dataset.field] = field.value;
+            });
+            const hasContent = name || Object.values(fields).some(function(v) { return (v || '').trim(); });
+            if (!hasContent) return;
+            characters.push(Object.assign({
+                id: card.dataset.characterId || ('char_' + (index + 1)),
+                name: name,
+                include_in_context: include
+            }, fields));
+        });
+        return characters;
+    }
+
+    $('#saveCharactersForm').submit(function(e) {
+        e.preventDefault();
+        $('#savingIndicator').removeClass('d-none');
+        $('#savedIndicator').addClass('d-none');
+        $('#saveCharactersBtn').prop('disabled', true);
+
+        $.ajax({
+            type: 'PUT',
+            url: '/api/characters',
+            contentType: 'application/json',
+            data: JSON.stringify({ characters: gatherCharacters() }),
+            success: function() {
+                $('#savingIndicator').addClass('d-none');
+                $('#savedIndicator').removeClass('d-none');
+                $('#saveCharactersBtn').prop('disabled', false);
+
+                setTimeout(function() {
+                    $('#savedIndicator').addClass('d-none');
+                }, 3000);
+            },
+            error: function() {
+                alert('Error saving characters. Please try again.');
+                $('#savingIndicator').addClass('d-none');
+                $('#saveCharactersBtn').prop('disabled', false);
+            }
+        });
+    });
+
+    $('#deleteCharactersBtn').click(function() {
+        confirmAction({ title: 'Delete Characters', message: 'Delete the characters? This cannot be undone.', confirmText: 'Delete' }, function() {
+            $.post('/delete_characters').done(function() {
+                clearChatHistory('opentale_chat_characters');
+                try { localStorage.removeItem('opentale_characters_draft'); } catch (e) {}
+                window.location.href = '/characters';
+            }).fail(function() {
+                alert('Error deleting characters. Please try again.');
+            });
+        });
+    });
+});
+</script>
 
 <template id="characterCardTemplate">
     <div class="card mb-3 character-card" data-character-id="">
@@ -192,7 +256,9 @@
         </div>
     </div>
 </template>
+{% endif %}
 
+{% if view == 'chat' %}
 <script>
 $(document).ready(function() {
     // Save numCharacters on change
@@ -552,34 +618,22 @@ $(document).ready(function() {
         btn.prop('disabled', true);
         $.post('/save_characters', { characters: lastDraftText })
             .done(function() {
-                window.location.reload();
+                window.location.href = '{{ subnav.editor_url }}';
             })
             .fail(function() {
                 alert('Error saving the characters draft. Please try again.');
                 btn.prop('disabled', false);
             });
     });
-    
+
     // Accept characters and clear the chat
     $('#acceptCharactersBtn').click(function() {
         chatHistory = [];
         clearChatHistory(CHAT_KEY);
-        $('#chatMessages').empty();
         setDraft(null);
+        $('#chatMessages').empty();
+        $('#chatMessages').html('<div class="mb-3"><div class="d-inline-block bg-body-tertiary p-2 rounded-3" style="max-width: 80%"><p class="mb-0">Tell me about the characters you\'d like to create for your book. What kind of protagonists, antagonists, or supporting characters are you thinking of?</p></div></div>');
         updateChatButtonStates(chatHistory, chatButtons);
-    });
-    
-    // Delete characters
-    $('#deleteCharactersBtn').click(function() {
-        confirmAction({ title: 'Delete Characters', message: 'Delete the characters? This cannot be undone.', confirmText: 'Delete' }, function() {
-            $.post('/delete_characters').done(function() {
-                clearChatHistory(CHAT_KEY);
-                setDraft(null);
-                window.location.reload();
-            }).fail(function() {
-                alert('Error deleting characters. Please try again.');
-            });
-        });
     });
     
     // Add message to chat display
@@ -619,91 +673,46 @@ $(document).ready(function() {
     function formatMessage(message) {
         return message.replace(/\n/g, '<br>');
     }
-    
-    // Add a blank character card to the editor
-    function bindRemoveButtons(scope) {
-        (scope || document).querySelectorAll('.remove-character-btn').forEach(function(btn) {
-            if (btn.dataset.bound) return;
-            btn.dataset.bound = '1';
-            btn.addEventListener('click', function() {
-                btn.closest('.character-card').remove();
-            });
-        });
-    }
-
-    let characterCardCounter = 0;
-
-    $('#addCharacterBtn').click(function() {
-        const template = document.getElementById('characterCardTemplate');
-        const clone = template.content.cloneNode(true);
-        document.getElementById('characterCards').appendChild(clone);
-        const last = document.getElementById('characterCards').lastElementChild;
-
-        // Give the collapse target a unique id so each card expands independently.
-        characterCardCounter += 1;
-        const body = last.querySelector('.collapse');
-        const bodyId = 'charBodyNew' + characterCardCounter;
-        body.id = bodyId;
-        const toggle = last.querySelector('.character-collapse-btn');
-        toggle.setAttribute('data-bs-target', '#' + bodyId);
-        toggle.setAttribute('aria-controls', bodyId);
-
-        if (window.StructuredEditor) window.StructuredEditor.init(last);
-        bindRemoveButtons(last);
-        last.querySelector('.character-name').focus();
-    });
-
-    bindRemoveButtons(document);
-
-    function gatherCharacters() {
-        const characters = [];
-        document.querySelectorAll('#characterCards .character-card').forEach(function(card, index) {
-            const name = card.querySelector('.character-name').value.trim();
-            const include = card.querySelector('.character-include').checked;
-            const fields = {};
-            card.querySelectorAll('.char-field').forEach(function(field) {
-                fields[field.dataset.field] = field.value;
-            });
-            const hasContent = name || Object.values(fields).some(function(v) { return (v || '').trim(); });
-            if (!hasContent) return;
-            characters.push(Object.assign({
-                id: card.dataset.characterId || ('char_' + (index + 1)),
-                name: name,
-                include_in_context: include
-            }, fields));
-        });
-        return characters;
-    }
-
-    // Save characters
-    $('#saveCharactersForm').submit(function(e) {
-        e.preventDefault();
-        $('#savingIndicator').removeClass('d-none');
-        $('#savedIndicator').addClass('d-none');
-        $('#saveCharactersBtn').prop('disabled', true);
-
-        $.ajax({
-            type: 'PUT',
-            url: '/api/characters',
-            contentType: 'application/json',
-            data: JSON.stringify({ characters: gatherCharacters() }),
-            success: function() {
-                $('#savingIndicator').addClass('d-none');
-                $('#savedIndicator').removeClass('d-none');
-                $('#saveCharactersBtn').prop('disabled', false);
-
-                // Hide the saved indicator after 3 seconds
-                setTimeout(function() {
-                    $('#savedIndicator').addClass('d-none');
-                }, 3000);
-            },
-            error: function() {
-                alert('Error saving characters. Please try again.');
-                $('#savingIndicator').addClass('d-none');
-                $('#saveCharactersBtn').prop('disabled', false);
-            }
-        });
-    });
 });
 </script>
-{% endblock %} 
+{% endif %}
+{% endblock %}
+
+{% block context_nav %}
+{% if synopsis %}
+<li class="nav-item" role="presentation">
+    <button class="nav-link active" id="contextSynopsisTab" data-bs-toggle="tab" data-bs-target="#contextSynopsis" type="button" role="tab" aria-controls="contextSynopsis" aria-selected="true">Story Synopsis</button>
+</li>
+{% endif %}
+{% if world_theme %}
+<li class="nav-item" role="presentation">
+    <button class="nav-link {% if not synopsis %}active{% endif %}" id="contextWorldTab" data-bs-toggle="tab" data-bs-target="#contextWorld" type="button" role="tab" aria-controls="contextWorld" aria-selected="{{ 'false' if synopsis else 'true' }}">World Setting</button>
+</li>
+{% endif %}
+{% endblock %}
+
+{% block context_panes %}
+{% if synopsis %}
+<div class="tab-pane fade show active" id="contextSynopsis" role="tabpanel" aria-labelledby="contextSynopsisTab" tabindex="0">
+    <p class="context-text text-muted mb-0">{{ synopsis }}</p>
+</div>
+{% endif %}
+{% if world_theme %}
+<div class="tab-pane fade {% if not synopsis %}show active{% endif %}" id="contextWorld" role="tabpanel" aria-labelledby="contextWorldTab" tabindex="0">
+    <p class="context-text text-muted mb-0">{{ world_theme }}</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block settings_nav %}
+<li class="nav-item" role="presentation">
+    <button class="nav-link active" id="settingsCountTab" data-bs-toggle="tab" data-bs-target="#settingsCount" type="button" role="tab" aria-controls="settingsCount" aria-selected="true">Character Count</button>
+</li>
+{% endblock %}
+
+{% block settings_panes %}
+<div class="tab-pane fade show active" id="settingsCount" role="tabpanel" aria-labelledby="settingsCountTab" tabindex="0">
+    <label for="numCharacters" class="form-label">How many characters would you like to create?</label>
+    <input type="number" class="form-control" id="numCharacters" name="num_characters" min="1" max="10" value="{{ num_characters }}" style="max-width: 200px">
+</div>
+{% endblock %}

@@ -197,6 +197,63 @@ def inject_chapters_enabled():
     }
 
 
+@app.context_processor
+def inject_view_navigation():
+    """Expose the Chat/Editor sub-navigation for pages with both views."""
+    path = request.path
+    subnav = None
+
+    if path in ("/synopsis", "/synopsis/editor"):
+        subnav = {
+            "chat_url": "/synopsis",
+            "editor_url": "/synopsis/editor",
+            "active_view": "editor" if path == "/synopsis/editor" else "chat",
+            "editor_ready": bool(get_synopsis()),
+        }
+    elif path in ("/world", "/world/editor"):
+        subnav = {
+            "chat_url": "/world",
+            "editor_url": "/world/editor",
+            "active_view": "editor" if path == "/world/editor" else "chat",
+            "editor_ready": bool(get_world_theme()),
+        }
+    elif path in ("/characters", "/characters/editor"):
+        subnav = {
+            "chat_url": "/characters",
+            "editor_url": "/characters/editor",
+            "active_view": "editor" if path == "/characters/editor" else "chat",
+            "editor_ready": bool(get_characters()),
+        }
+    elif path in ("/outline", "/outline/editor"):
+        subnav = {
+            "chat_url": "/outline",
+            "editor_url": "/outline/editor",
+            "active_view": "editor" if path == "/outline/editor" else "chat",
+            "editor_ready": get_outline() is not None,
+        }
+    else:
+        match = re.fullmatch(r"/chapter_editor/(\d+)(/editor)?", path)
+        if match:
+            chapter_number = int(match.group(1))
+            chapter_styles = get_settings().get("chapters", {})
+            subnav = {
+                "chat_url": f"/chapter_editor/{chapter_number}",
+                "editor_url": f"/chapter_editor/{chapter_number}/editor",
+                "active_view": "editor" if match.group(2) else "chat",
+                "editor_ready": (
+                    os.path.exists(
+                        os.path.join(
+                            CHAPTERS_DIR, f"chapter_{chapter_number}_editor{TEXT_EXTENSION}"
+                        )
+                    )
+                    or os.path.exists(chapter_edits_path(chapter_number))
+                    or bool((chapter_styles.get(str(chapter_number)) or {}).get("reviewed"))
+                ),
+            }
+
+    return {"subnav": subnav}
+
+
 def get_paginated_chapters(page, per_page):
     """Helper to get paginated chapters."""
     all_chapters = get_chapters()
@@ -345,21 +402,33 @@ def index():
     return render_template("index.html", chapters=chapters)
 
 
-@app.route("/synopsis", methods=["GET"])
-def synopsis():
-    """Display synopsis or chat interface"""
+def _render_synopsis(view):
+    """Display the synopsis chat or editor view."""
     synopsis_content = get_synopsis()
     settings = get_settings()
     chapters = get_chapters()
 
     return render_template(
         "synopsis.html",
+        view=view,
         synopsis=synopsis_content,
         topic=settings.get("topic", ""),
         chapters=chapters,
         has_world=bool(get_world_theme()),
         has_characters=bool(get_characters()),
     )
+
+
+@app.route("/synopsis", methods=["GET"])
+def synopsis():
+    """Display the synopsis chat interface."""
+    return _render_synopsis("chat")
+
+
+@app.route("/synopsis/editor", methods=["GET"])
+def synopsis_editor():
+    """Display the synopsis editor."""
+    return _render_synopsis("editor")
 
 
 def _close_stream(stream):
@@ -533,14 +602,13 @@ def delete_synopsis():
     return jsonify({"success": True})
 
 
-@app.route("/world", methods=["GET"])
-def world():
+def _render_world(view):
+    """Display the world chat or editor view."""
     # Check if synopsis exist
     if not os.path.exists(SYNOPSIS_FILE):
         flash("You need to create a synopsis first.", "warning")
         return redirect("/synopsis")
 
-    # GET request - show world page with existing theme if available
     world_theme = get_world_theme()
     synopsis = get_synopsis()
     settings = get_settings()
@@ -548,6 +616,7 @@ def world():
 
     return render_template(
         "world.html",
+        view=view,
         world_theme=world_theme,
         world=load_world(),
         characters=get_characters(),
@@ -555,6 +624,18 @@ def world():
         topic=settings.get("topic", ""),
         chapters=chapters,
     )
+
+
+@app.route("/world", methods=["GET"])
+def world():
+    """Display the world building chat interface."""
+    return _render_world("chat")
+
+
+@app.route("/world/editor", methods=["GET"])
+def world_editor():
+    """Display the world setting editor."""
+    return _render_world("editor")
 
 
 @app.route("/world_chat", methods=["POST"])
@@ -738,29 +819,23 @@ def delete_world():
     return jsonify({"success": True})
 
 
-@app.route("/characters", methods=["GET"])
-def characters():
+def _render_characters(view):
+    """Display the characters chat or editor view."""
     # Check if synopsis exist
     if not os.path.exists(SYNOPSIS_FILE):
         flash("You need to create a synopsis first.", "warning")
         return redirect("/synopsis")
 
-    """Display characters or character creation chat interface"""
-    # GET request - show characters page with existing characters if available
     characters_content = get_characters()
-
-    # Load world theme from file
     world_theme = get_world_theme()
     synopsis = get_synopsis()
-
-    # Get chapter list
     chapters = get_chapters()
-
     settings = get_settings()
     num_characters = settings.get("num_characters", 3)
 
     return render_template(
         "characters.html",
+        view=view,
         characters=characters_content,
         characters_data=load_characters(),
         world_theme=world_theme,
@@ -768,6 +843,18 @@ def characters():
         num_characters=num_characters,
         chapters=chapters,
     )
+
+
+@app.route("/characters", methods=["GET"])
+def characters():
+    """Display the character development chat interface."""
+    return _render_characters("chat")
+
+
+@app.route("/characters/editor", methods=["GET"])
+def characters_editor():
+    """Display the characters editor."""
+    return _render_characters("editor")
 
 
 @app.route("/save_characters", methods=["POST"])
@@ -834,8 +921,8 @@ def api_characters():
     return jsonify({"success": True, "characters": saved})
 
 
-@app.route("/outline", methods=["GET", "POST"])
-def outline():
+def _render_outline(view):
+    """Display the outline chat or editor view."""
     # Check if synopsis, world theme and characters exist
     if not os.path.exists(SYNOPSIS_FILE):
         flash("You need to create a synopsis first.", "warning")
@@ -849,24 +936,20 @@ def outline():
         flash("You need characters before the outline.", "warning")
         return redirect("/characters")
 
-    # Get world theme and characters
     world_theme = get_world_theme()
     characters = get_characters()
 
     with open(SYNOPSIS_FILE, "r") as f:
         synopsis = f.read()
 
-    # GET request - just show the page
     outline_data = get_outline()
-
-    # Get chapter list
     chapters = get_chapters()
-
     settings = get_settings()
     num_chapters = settings.get("num_chapters", 20)
 
     return render_template(
         "outline.html",
+        view=view,
         world_theme=world_theme,
         characters=characters,
         synopsis=synopsis,
@@ -874,6 +957,18 @@ def outline():
         chapters=chapters,
         num_chapters=num_chapters,
     )
+
+
+@app.route("/outline", methods=["GET", "POST"])
+def outline():
+    """Display the outline development chat interface."""
+    return _render_outline("chat")
+
+
+@app.route("/outline/editor", methods=["GET"])
+def outline_editor():
+    """Display the chapter outline editor."""
+    return _render_outline("editor")
 
 
 @app.route("/chapters", methods=["GET"])
@@ -936,7 +1031,7 @@ def generate_chapters():
 
     chapters, _saved, error = _apply_outline(outline)
     if error:
-        return jsonify({"error": error, "success": False})
+        return jsonify({"error": error, "success": False}), 400
 
     return jsonify({"success": True, "num_chapters": len(chapters)})
 
@@ -977,7 +1072,7 @@ def save_outline():
 
     chapters, _saved, error = _apply_outline(outline)
     if error:
-        return jsonify({"error": error, "success": False})
+        return jsonify({"error": error, "success": False}), 400
 
     return jsonify({"success": True, "num_chapters": len(chapters)})
 
@@ -1279,9 +1374,8 @@ def chapter_stream(chapter_number):
     return _handle_chapter_stream(chapter_number, "writer")
 
 
-@app.route("/chapter_editor/<int:chapter_number>", methods=["GET"])
-def chapter_editor(chapter_number):
-    """Generate or display a specific chapter for editing"""
+def _render_chapter_editor(chapter_number, view):
+    """Display the chapter review chat or editor view."""
 
     # Retrieve all chapters to find the relevant one
     chapters = get_chapters()
@@ -1355,6 +1449,7 @@ def chapter_editor(chapter_number):
     # Render the chapter template with all the data
     return render_template(
         "chapter_editor.html",
+        view=view,
         chapter=chapter_data,
         chapters=chapters,  # Pass the full chapters list for total count
         chapters_paginated=chapters_paginated,
@@ -1369,6 +1464,18 @@ def chapter_editor(chapter_number):
         prev_content_chapter=prev_content_chapter,
         next_content_chapter=next_content_chapter,
     )
+
+
+@app.route("/chapter_editor/<int:chapter_number>", methods=["GET"])
+def chapter_editor(chapter_number):
+    """Display the chapter review chat interface."""
+    return _render_chapter_editor(chapter_number, "chat")
+
+
+@app.route("/chapter_editor/<int:chapter_number>/editor", methods=["GET"])
+def chapter_editor_view(chapter_number):
+    """Display the chapter review editor."""
+    return _render_chapter_editor(chapter_number, "editor")
 
 
 @app.route("/chapter_editor_stream/<int:chapter_number>", methods=["POST"])
@@ -2288,83 +2395,11 @@ def api_save_outline():
 
     chapters, saved, error = _apply_outline(payload)
     if error:
-        return jsonify({"error": error, "success": False})
+        return jsonify({"error": error, "success": False}), 400
 
     # Return the normalized outline so the client picks up server-side
     # corrections such as renumbering.
     return jsonify({"success": True, "num_chapters": len(chapters), "outline": saved})
-
-
-@app.route("/api/outline/chapter/<int:chapter_number>", methods=["PUT"])
-def api_save_outline_chapter(chapter_number):
-    """Update one chapter's outline fields, leaving the rest untouched.
-
-    The chapter's fields are edited as text in the UI and converted back into the
-    structured shape here, so the client never has to build outline JSON itself.
-    """
-    outline = get_outline()
-    if outline is None:
-        return jsonify({"error": "No outline to update.", "success": False})
-
-    body = request.get_json(silent=True)
-    if not isinstance(body, dict):
-        return jsonify({"error": "Expected a JSON object of fields.", "success": False})
-
-    # Accept both {"fields": {...}} and a bare {...}.
-    fields = body.get("fields") if isinstance(body.get("fields"), dict) else body
-    if not isinstance(fields, dict):
-        return jsonify({"error": "Expected a JSON object of fields.", "success": False})
-
-    index = chapter_number - 1
-    if index < 0 or index >= len(outline["chapters"]):
-        return jsonify(
-            {
-                "error": f"Chapter {chapter_number} is not in the outline.",
-                "success": False,
-            }
-        )
-
-    chapter = outline["chapters"][index]
-    for field in (
-        "title",
-        "title_local",
-        "character_developments",
-        "setting",
-        "tone",
-    ):
-        if field in fields:
-            value = fields[field]
-            chapter[field] = (
-                value.strip() if isinstance(value, str) and value.strip() else None
-            )
-
-    if "key_events" in fields:
-        events = fields["key_events"]
-        if not isinstance(events, list):
-            return jsonify(
-                {"error": "'key_events' must be a list of strings.", "success": False}
-            )
-        chapter["key_events"] = [
-            e.strip() for e in events if isinstance(e, str) and e.strip()
-        ]
-
-    if "act_number" in fields:
-        chapter["act_number"] = fields["act_number"]
-
-    # Editing one chapter cannot shrink the outline, so never prune files here.
-    chapters, saved, error = _apply_outline(outline, allow_shrink_cleanup=False)
-    if error:
-        return jsonify({"error": error, "success": False})
-
-    return jsonify(
-        {
-            "success": True,
-            "num_chapters": len(chapters),
-            # From the saved copy, so the client sees the normalized chapter.
-            "chapter": saved["chapters"][index],
-        }
-    )
-
 
 @app.route("/api/paginated_chapters", methods=["GET"])
 def api_paginated_chapters():

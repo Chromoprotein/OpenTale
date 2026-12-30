@@ -21,5 +21,8 @@
     "notebook.source.organizeImports": "explicit"
   },
 
-  "cSpell.enabled": false
+  "cSpell.enabled": false,
+  "files.associations": {
+    "*.html": "jinja-html"
+  }
 }

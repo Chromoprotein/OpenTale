@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% from "includes/quill_editor.html" import quill_editor %}
 
-{% block title %}OpenTale - Story Synopsis{% endblock %}
+{% block title %}OpenTale - {% if view == 'editor' %}Edit Story Synopsis{% else %}Synopsis Building Chat{% endif %}{% endblock %}
 
-{% block navbar_title %}Synopsis Building Chat{% endblock %}
+{% block navbar_title %}{% if view == 'editor' %}Edit Story Synopsis{% else %}Synopsis Building Chat{% endif %}{% endblock %}
 
 {% block content %}
+{% if view == 'chat' %}
 <div class="row">
     <!-- Chat interface -->
     <div class="col-12 mb-4" id="chatContainer">
@@ -34,26 +35,31 @@
                 <button id="sendMessageBtn" class="btn btn-primary" disabled>Send</button>
             </div>
             
-            <div class="mt-3">
+            <div class="mt-3 d-flex flex-wrap gap-2">
                 <button id="finalizeChatBtn" class="btn btn-success" disabled>Finalize Story Synopsis</button>
-                <button id="useDraftBtn" class="btn btn-outline-primary ms-2" disabled>Use Draft in Editor</button>
-                <button id="clearChatBtn" class="btn btn-outline-secondary ms-2" disabled><i class="bi bi-trash me-1"></i>Clear Chat</button>
+                <button id="useDraftBtn" class="btn btn-outline-primary" disabled>Use Draft in Editor</button>
+                <button type="button" class="btn btn-outline-success" id="acceptSynopsisBtn" disabled><i class="bi bi-check-lg me-1"></i>Accept &amp; Clear Chat</button>
+                <button id="clearChatBtn" class="btn btn-outline-secondary" disabled><i class="bi bi-trash me-1"></i>Clear Chat</button>
             </div>
         </div>
     </div>
-    
+</div>
+{% else %}
+<div class="row">
     <!-- Final synopsis container -->
-    <div class="col-12" id="synopsisResultContainer" {% if not synopsis %}style="display: none;"{% endif %} data-has-synopsis="{{ synopsis|length > 0 }}">
+    <div class="col-12" id="synopsisResultContainer" data-has-synopsis="{{ synopsis|length > 0 }}">
+        {% if not synopsis %}
+        <div class="alert alert-info">No synopsis yet. Switch to the Chat view to create one.</div>
+        {% endif %}
         <form id="saveSynopsisForm" action="/save_synopsis" method="post">
             <div class="mb-3">
                 <label for="synopsis" class="form-label">Edit your synopsis if needed:</label>
                 {{ quill_editor('synopsisEditor', 'synopsis', synopsis) }}
             </div>
-            <div class="d-flex justify-content-between">
+            <div class="d-flex justify-content-between flex-wrap gap-2">
                 <div class="d-flex gap-2">
-                    <button type="button" class="btn btn-outline-primary" id="acceptSynopsisBtn" disabled><i class="bi bi-check-lg me-1"></i>Accept &amp; Clear Chat</button>
                     <button type="submit" class="btn btn-success" id="saveSynopsisBtn">Save Changes</button>
-                    <button type="button" class="btn btn-outline-danger" id="deleteSynopsisBtn"><i class="bi bi-trash3 me-1"></i>Delete</button>
+                    <button type="button" class="btn btn-outline-danger" id="deleteSynopsisBtn" {% if not synopsis %}disabled{% endif %}><i class="bi bi-trash3 me-1"></i>Delete</button>
                 </div>
                 {% if has_world and has_characters %}
                 <a href="/outline" class="btn btn-primary">Continue to Outline</a>
@@ -70,7 +76,7 @@
                 {% endif %}
             </div>
         </form>
-        
+
         <div id="savingIndicator" class="alert alert-info mt-3 d-none">
             <div class="d-flex align-items-center">
                 <div class="spinner-border spinner-border-sm me-2" role="status">
@@ -79,7 +85,7 @@
                 <div>Saving changes...</div>
             </div>
         </div>
-        
+
         <div id="savedIndicator" class="alert alert-success mt-3 d-none">
             <div>Synopsis saved successfully!</div>
         </div>
@@ -88,10 +94,77 @@
 
 <script>
 $(document).ready(function() {
+    $('#saveSynopsisForm').submit(function(e) {
+        e.preventDefault();
+        $('#savingIndicator').removeClass('d-none');
+        $('#savedIndicator').addClass('d-none');
+        $('#saveSynopsisBtn').prop('disabled', true);
+
+        $.ajax({
+            type: 'POST',
+            url: '/save_synopsis',
+            data: $(this).serialize(),
+            success: function() {
+                $('#savingIndicator').addClass('d-none');
+                $('#savedIndicator').removeClass('d-none');
+                $('#saveSynopsisBtn').prop('disabled', false);
+
+                setTimeout(function() {
+                    $('#savedIndicator').addClass('d-none');
+                }, 3000);
+            },
+            error: function() {
+                alert('Error saving synopsis. Please try again.');
+                $('#savingIndicator').addClass('d-none');
+                $('#saveSynopsisBtn').prop('disabled', false);
+            }
+        });
+    });
+
+    $('#deleteSynopsisBtn').click(function() {
+        confirmAction({ title: 'Delete Synopsis', message: 'Delete the synopsis? This cannot be undone.', confirmText: 'Delete' }, function() {
+            $.post('/delete_synopsis').done(function() {
+                clearChatHistory('opentale_chat_synopsis');
+                try { localStorage.removeItem('opentale_synopsis_draft'); } catch (e) {}
+                window.location.href = '/synopsis';
+            }).fail(function() {
+                alert('Error deleting synopsis. Please try again.');
+            });
+        });
+    });
+});
+</script>
+{% endif %}
+
+{% if view == 'chat' %}
+<script>
+$(document).ready(function() {
     // Chat history (persisted in localStorage)
     const CHAT_KEY = 'opentale_chat_synopsis';
+    const DRAFT_KEY = 'opentale_synopsis_draft';
     let chatHistory = loadChatHistory(CHAT_KEY) || [];
     let lastDraftText = null;
+
+    function setDraft(text) {
+        lastDraftText = text || null;
+        try {
+            if (lastDraftText) {
+                localStorage.setItem(DRAFT_KEY, lastDraftText);
+            } else {
+                localStorage.removeItem(DRAFT_KEY);
+            }
+        } catch (e) {
+            console.error('Could not persist synopsis draft:', e);
+        }
+        $('#useDraftBtn').prop('disabled', !lastDraftText);
+    }
+
+    try {
+        setDraft(localStorage.getItem(DRAFT_KEY) || null);
+    } catch (e) {
+        console.error('Could not load synopsis draft:', e);
+    }
+
     const chatButtons = {
         finalizeBtn: '#finalizeChatBtn',
         acceptBtn: '#acceptSynopsisBtn',
@@ -138,20 +211,15 @@ $(document).ready(function() {
         confirmClearChat(function() {
             chatEditing.cancel();
             chatHistory = [];
-            lastDraftText = null;
-            $('#useDraftBtn').prop('disabled', true);
+            setDraft(null);
             clearChatHistory(CHAT_KEY);
             $('#chatMessages').empty();
-            if ($('#synopsisResultContainer').data('has-synopsis') === 'False') {
-                $('#chatMessages').html('<div class="mb-3"><div class="d-inline-block bg-body-tertiary p-2 rounded-3" style="max-width: 80%"><p class="mb-0">Tell me about the story you want to create. What is the premise? What is the ending? What genre is it?</p></div></div>');
-            }
+            $('#chatMessages').html('<div class="mb-3"><div class="d-inline-block bg-body-tertiary p-2 rounded-3" style="max-width: 80%"><p class="mb-0">Tell me about the story you want to create. What is the premise? What is the ending? What genre is it?</p></div></div>');
             $('#chatTypingIndicator').addClass('d-none');
             updateChatButtonStates(chatHistory, chatButtons);
         });
     });
 
-    // Synopsis display is already handled with the style attribute in the HTML
-    
     // Send user message
     $('#sendMessageBtn').click(function() {
         sendUserMessage();
@@ -174,9 +242,9 @@ $(document).ready(function() {
         const message = $('#userMessage').val().trim();
         if (!message) return;
 
+        setDraft(null);
+
         if (chatEditing.active()) {
-            lastDraftText = null;
-            $('#useDraftBtn').prop('disabled', true);
             chatEditing.submit(message);
             saveChatHistory(CHAT_KEY, chatHistory);
             updateChatButtonStates(chatHistory, chatButtons);
@@ -356,10 +424,9 @@ $(document).ready(function() {
                         draftBubble.find('.typing-cursor').remove();
                         // Save the draft to history and enable moving it to the editor
                         if (draftText) {
-                            lastDraftText = draftText;
+                            setDraft(draftText);
                             chatHistory.push({role: 'ai', content: draftText});
                             saveChatHistory(CHAT_KEY, chatHistory);
-                            $('#useDraftBtn').prop('disabled', false);
                         }
                         return;
                     }
@@ -419,40 +486,22 @@ $(document).ready(function() {
         btn.prop('disabled', true);
         $.post('/save_synopsis', { synopsis: lastDraftText })
             .done(function() {
-                const editorElement = document.getElementById('synopsisEditor');
-                if (editorElement && editorElement.quillHandler) {
-                    editorElement.quillHandler.updateEditorWithMarkdown(lastDraftText);
-                }
-                $('#synopsisResultContainer').show();
+                window.location.href = '{{ subnav.editor_url }}';
             })
             .fail(function() {
                 alert('Error saving the synopsis draft. Please try again.');
-            })
-            .always(function() {
                 btn.prop('disabled', false);
             });
     });
-    
+
     // Accept synopsis and clear the chat
     $('#acceptSynopsisBtn').click(function() {
         chatHistory = [];
         clearChatHistory(CHAT_KEY);
+        setDraft(null);
         $('#chatMessages').empty();
-        lastDraftText = null;
-        $('#useDraftBtn').prop('disabled', true);
+        $('#chatMessages').html('<div class="mb-3"><div class="d-inline-block bg-body-tertiary p-2 rounded-3" style="max-width: 80%"><p class="mb-0">Tell me about the story you want to create. What is the premise? What is the ending? What genre is it?</p></div></div>');
         updateChatButtonStates(chatHistory, chatButtons);
-    });
-    
-    // Delete synopsis
-    $('#deleteSynopsisBtn').click(function() {
-        confirmAction({ title: 'Delete Synopsis', message: 'Delete the synopsis? This cannot be undone.', confirmText: 'Delete' }, function() {
-            $.post('/delete_synopsis').done(function() {
-                clearChatHistory(CHAT_KEY);
-                window.location.reload();
-            }).fail(function() {
-                alert('Error deleting synopsis. Please try again.');
-            });
-        });
     });
     
     // Add message to chat display
@@ -492,35 +541,7 @@ $(document).ready(function() {
     function formatMessage(message) {
         return message.replace(/\n/g, '<br>');
     }
-    
-    // Save synopsis
-    $('#saveSynopsisForm').submit(function(e) {
-        e.preventDefault();
-        $('#savingIndicator').removeClass('d-none');
-        $('#savedIndicator').addClass('d-none');
-        $('#saveSynopsisBtn').prop('disabled', true);
-        
-        $.ajax({
-            type: 'POST',
-            url: '/save_synopsis',
-            data: $(this).serialize(),
-            success: function() {
-                $('#savingIndicator').addClass('d-none');
-                $('#savedIndicator').removeClass('d-none');
-                $('#saveSynopsisBtn').prop('disabled', false);
-                
-                // Hide the saved indicator after 3 seconds
-                setTimeout(function() {
-                    $('#savedIndicator').addClass('d-none');
-                }, 3000);
-            },
-            error: function() {
-                alert('Error saving synopsis. Please try again.');
-                $('#savingIndicator').addClass('d-none');
-                $('#saveSynopsisBtn').prop('disabled', false);
-            }
-        });
-    });
 });
 </script>
+{% endif %}
 {% endblock %}
